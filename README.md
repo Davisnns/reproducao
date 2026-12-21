@@ -6,7 +6,12 @@ número de líderes nem da questão do próprio documento nas listas do GRaCE. S
 baterem, os dados, os encoders e a avaliação estão iguais aos do Thiago, e só então vale
 passar ao GRaCE.
 
+Todos os comandos abaixo são rodados **a partir da raiz do repositório** (os scripts estão
+em `scripts/`, e as pastas `dados/`, `features/` e `resultados/` são criadas na raiz).
+
 ## 1. Ambiente
+
+Os pacotes do Thiago exigem Python 3.10 ou mais novo.
 
 ```bash
 python -m venv .venv
@@ -24,10 +29,12 @@ esse CSV a partir de dois formatos:
 
 ```bash
 # uma pasta por classe, um .txt por documento (BBCNews original)
-python 00_preparar_dados.py pastas --pasta bbc --saida dados/bbcnews.csv
+python scripts/00_preparar_dados.py pastas --pasta raw/bbc --saida dados/bbcnews.csv
+```
 
-# um texto por linha + um rótulo por linha
-python 00_preparar_dados.py linhas --textos <arquivo_textos> --rotulos <arquivo_rotulos> --saida dados/wos5736.csv
+```bash
+# um texto por linha + um rótulo por linha (WOS-5736 do servidor da UFMG)
+python scripts/00_preparar_dados.py linhas --textos raw/wos5736/texts.txt --rotulos raw/wos5736/score.txt --saida dados/wos5736.csv
 ```
 
 Ele mostra o número de documentos por classe, quantos textos repetidos há e o começo do
@@ -37,25 +44,47 @@ primeiro documento. Confiram: BBCNews tem 2.225 documentos em 5 classes; WOS-573
 ## 3. Features
 
 ```bash
-python 01_extrair_features.py --base bbcnews --csv dados/bbcnews.csv
-python 01_extrair_features.py --base wos5736 --csv dados/wos5736.csv
+python scripts/01_extrair_features.py --base bbcnews --csv dados/bbcnews.csv
+```
+
+```bash
+python scripts/01_extrair_features.py --base wos5736 --csv dados/wos5736.csv
 ```
 
 Usa a `encode_sbert` do `maretopic` sem alteração. Salva em `features/<base>/` os `.npy` de
-cada encoder, os rótulos e um `registro.json` com tempos, `max_seq_length` e versões dos
-pacotes.
+cada encoder, os rótulos e um `registro.json`. Para cada encoder, o registro guarda o
+tempo, o `max_seq_length`, um hash (SHA-256) dos textos e as versões dos pacotes **no
+momento em que os vetores foram gerados**.
+
+Se um `.npy` já existir, ele é reaproveitado só se o hash guardado for o mesmo dos textos
+do CSV atual. Se não for, ou se não houver registro, o script para e pede para apagar o
+`.npy`. Assim, uma mudança na preparação dos dados não reaproveita vetores antigos sem
+avisar.
 
 ## 4. Recuperação com as features originais
 
 ```bash
-python 02_avaliar_recuperacao.py --base bbcnews
-python 02_avaliar_recuperacao.py --base wos5736
+python scripts/02_avaliar_recuperacao.py --base bbcnews
+```
+
+```bash
+python scripts/02_avaliar_recuperacao.py --base wos5736
 ```
 
 Calcula P@2, P@4, P@16 e MAP@1000 em duas convenções (com e sem a própria consulta no topo
-da lista) e compara com a Tabela 5. A coluna `maior_diferenca` mostra a maior distância
-entre os nossos números e os da tabela. Resultado salvo em `resultados/recuperacao_<base>.csv`.
+da lista) e duas distâncias, e compara com a Tabela 5:
+
+- **cosseno:** a da `build_ranked_lists` do Thiago, hipótese principal;
+- **euclidiana**, sobre os vetores sem normalizar: diagnóstico, porque a seção 2.3.1 da
+  dissertação fala em distância euclidiana. Só muda algo no mContriever, que não normaliza a
+  saída. No MiniLM e no DistilRoBERTa as duas distâncias devem dar os mesmos números; o
+  script imprime a norma dos vetores de cada encoder para conferir isso.
+
+Antes de avaliar, o script confere no `registro.json` que todos os `.npy` vieram dos mesmos
+textos que o `rotulos.npy`.
+
+A coluna `maior_diferenca` mostra a maior distância entre os nossos números e os da tabela. Resultado salvo em `resultados/recuperacao_<base>.csv`.
 
 Diferenças na terceira casa decimal são normais (versões de bibliotecas, hardware).
-Diferenças maiores nas duas convenções indicam que os dados ou o texto de entrada não são
+Diferenças maiores em todas as combinações de convenção e distância indicam que os dados ou o texto de entrada não são
 os mesmos que o Thiago usou.
