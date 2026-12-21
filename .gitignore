@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+raw/
+dados/
+features/
+*.log
+nohup.out
+.ipynb_checkpoints/
