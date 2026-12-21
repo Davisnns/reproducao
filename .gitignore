@@ -4,6 +4,7 @@ __pycache__/
 raw/
 dados/
 features/
+resultados/
 *.log
 nohup.out
 .ipynb_checkpoints/
