@@ -14,13 +14,20 @@ em `scripts/`, e as pastas `dados/`, `features/` e `resultados/` são criadas na
 Os pacotes do Thiago exigem Python 3.10 ou mais novo.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate          # no Windows: .venv\Scripts\activate
+python -m venv .venv-gpu
+source .venv-gpu/bin/activate      # no Windows: .venv-gpu\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cu126
 pip install maretopic==1.0.0 interpretable-embeddings==2.0.0 pandas
 ```
 
-Na primeira execução os três encoders são baixados do HuggingFace. GPU ajuda, mas não é
-necessária para estas duas bases.
+O torch vem primeiro, de um índice para CUDA 12.6, porque o do PyPI é compilado para CUDA 13
+e exige driver NVIDIA 580 ou mais novo; com um driver mais antigo (como o 535 da fiji) ele
+cai para a CPU sem avisar, só com um UserWarning. Para conferir:
+`python -c "import torch; print(torch.cuda.is_available())"` deve imprimir `True`.
+Na fiji, o mContriever no BBC leva cerca de 30 s na GPU e 8 min na CPU, com os mesmos
+vetores (diferença de até 3e-6). Sem GPU, basta pular a primeira linha do `pip`.
+
+Na primeira execução os três encoders são baixados do HuggingFace.
 
 ## 2. Dados
 
